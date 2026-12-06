@@ -1,11 +1,10 @@
 package gg.grounds.permissions.cache
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import gg.grounds.permissions.domain.RoleDefinition
 import io.quarkus.redis.datasource.keys.ReactiveKeyCommands
 import io.quarkus.redis.datasource.value.ReactiveValueCommands
 import io.smallrye.mutiny.Uni
-import io.vertx.mutiny.redis.client.Response
+import io.vertx.redis.client.Response
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -19,6 +18,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.mock
+import tools.jackson.databind.ObjectMapper
 
 class ValkeyUnavailableTest {
     private val reads = AtomicInteger()

@@ -1,6 +1,5 @@
 package gg.grounds.permissions.auth
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import gg.grounds.permissions.metrics.RuntimePermissionMetrics
 import gg.grounds.permissions.metrics.RuntimeReviewOutcome
 import gg.grounds.permissions.metrics.RuntimeReviewType
@@ -14,6 +13,7 @@ import jakarta.inject.Inject
 import java.time.Instant
 import java.util.Base64
 import java.util.Locale
+import tools.jackson.databind.ObjectMapper
 
 interface KubernetesWorkloadAccessClient {
     fun authenticate(token: String, audience: String): RuntimeWorkloadIdentity

@@ -1,6 +1,5 @@
 package gg.grounds.permissions.auth
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.sun.net.httpserver.HttpServer
 import io.quarkus.security.identity.SecurityIdentity
 import jakarta.ws.rs.ForbiddenException
@@ -20,6 +19,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.function.Executable
+import tools.jackson.databind.ObjectMapper
 
 class AdminAuthorizationServiceTest {
     @Test
@@ -361,6 +361,17 @@ private class StaticAuthorizationHeaders(
     override fun getRequestHeader(name: String): List<String>? = headers[name]
 
     override fun getHeaderString(name: String): String? = getRequestHeader(name)?.joinToString(",")
+
+    override fun containsHeaderString(
+        name: String,
+        predicate: java.util.function.Predicate<String>,
+    ): Boolean = getRequestHeader(name).orEmpty().any { predicate.test(it) }
+
+    override fun containsHeaderString(
+        name: String,
+        value: String,
+        predicate: java.util.function.Predicate<String>,
+    ): Boolean = getRequestHeader(name).orEmpty().filter { it == value }.any { predicate.test(it) }
 
     override fun getRequestHeaders(): MultivaluedMap<String, String> = headers
 

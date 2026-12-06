@@ -1,6 +1,5 @@
 package gg.grounds.permissions.integration
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import gg.grounds.permissions.api.PermissionPolicyRequest
 import gg.grounds.permissions.domain.PermissionEffect.ALLOW
 import gg.grounds.permissions.domain.PermissionGrantOriginKind.DIRECT_PERMISSION
@@ -51,6 +50,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.ObjectMapper
 
 @QuarkusTest
 @QuarkusTestResource(

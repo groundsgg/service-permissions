@@ -1,6 +1,5 @@
 package gg.grounds.permissions.auth
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import gg.grounds.permissions.rest.ProblemDetails
 import gg.grounds.permissions.rest.RequestIdResolver
 import io.netty.handler.codec.http.HttpHeaderNames
@@ -20,6 +19,7 @@ import jakarta.inject.Inject
 import java.net.URI
 import java.security.Principal
 import java.util.concurrent.Executor
+import tools.jackson.databind.ObjectMapper
 
 @ApplicationScoped
 class RuntimeBearerAuthenticationMechanism

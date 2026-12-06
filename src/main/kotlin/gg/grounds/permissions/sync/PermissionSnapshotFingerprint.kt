@@ -1,26 +1,26 @@
 package gg.grounds.permissions.sync
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ArrayNode
-import com.fasterxml.jackson.databind.node.ObjectNode
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.inject.Inject
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.ObjectNode
 
 @ApplicationScoped
 class PermissionSnapshotFingerprint @Inject constructor(private val objectMapper: ObjectMapper) {
     fun calculate(snapshot: PermissionProjectSnapshot): String {
         val normalized = PermissionSyncPolicyProjection.normalize(snapshot)
         val canonical = objectMapper.createObjectNode()
-        canonical.set<ArrayNode>("roles", canonicalRoles(normalized.roles))
-        canonical.set<ArrayNode>("roleGrants", canonicalRoleGrants(normalized.roleGrants))
-        canonical.set<ArrayNode>("inheritance", canonicalInheritance(normalized.inheritance))
-        canonical.set<ArrayNode>(
+        canonical.set("roles", canonicalRoles(normalized.roles))
+        canonical.set("roleGrants", canonicalRoleGrants(normalized.roleGrants))
+        canonical.set("inheritance", canonicalInheritance(normalized.inheritance))
+        canonical.set(
             "catalogEntries",
             canonicalCatalogEntries(normalized.catalogEntries),
         )
-        canonical.set<ArrayNode>(
+        canonical.set(
             "keycloakMappings",
             canonicalKeycloakMappings(normalized.keycloakMappings),
         )
@@ -43,7 +43,7 @@ class PermissionSnapshotFingerprint @Inject constructor(private val objectMapper
                         putNullable("prefix", role.prefix)
                         putNullable("color", role.color)
                         put("sortOrder", role.sortOrder)
-                        set<ObjectNode>(
+                        set(
                             "metadata",
                             objectMapper.createObjectNode().apply {
                                 role.metadata.forEach { (key, value) -> put(key, value) }
@@ -95,7 +95,7 @@ class PermissionSnapshotFingerprint @Inject constructor(private val objectMapper
                         put("description", entry.description)
                         put("source", entry.source)
                         put("sourceVersion", entry.sourceVersion)
-                        set<ArrayNode>(
+                        set(
                             "supportedScopes",
                             objectMapper.createArrayNode().apply {
                                 entry.supportedScopes.map { it.name }.forEach(::add)

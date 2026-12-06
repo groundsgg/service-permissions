@@ -1,6 +1,5 @@
 package gg.grounds.permissions.persistence
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import gg.grounds.permissions.api.PermissionPolicyRequest
 import gg.grounds.permissions.cache.PermissionSnapshotInvalidationSubscriber
 import gg.grounds.permissions.domain.PermissionEffect
@@ -67,6 +66,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import tools.jackson.databind.ObjectMapper
 
 @QuarkusTest
 @QuarkusTestResource(

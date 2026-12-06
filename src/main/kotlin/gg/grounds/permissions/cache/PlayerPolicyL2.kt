@@ -1,13 +1,12 @@
 package gg.grounds.permissions.cache
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.quarkus.redis.datasource.ReactiveRedisDataSource
 import io.quarkus.redis.datasource.keys.ReactiveKeyCommands
 import io.quarkus.redis.datasource.value.ReactiveValueCommands
 import io.smallrye.mutiny.Uni
-import io.vertx.mutiny.redis.client.Command
-import io.vertx.mutiny.redis.client.Request
-import io.vertx.mutiny.redis.client.Response
+import io.vertx.redis.client.Command
+import io.vertx.redis.client.Request
+import io.vertx.redis.client.Response
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.enterprise.inject.Instance
 import jakarta.enterprise.inject.Produces
@@ -18,6 +17,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Regional second-level cache for player policy rows, shared by the service instances of one

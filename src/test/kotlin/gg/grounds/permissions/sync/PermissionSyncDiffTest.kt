@@ -1,7 +1,5 @@
 package gg.grounds.permissions.sync
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.module.kotlin.KotlinModule
 import gg.grounds.permissions.domain.PermissionEffect
 import gg.grounds.permissions.domain.PermissionScopeKind
 import gg.grounds.permissions.persistence.PermissionRepository
@@ -14,9 +12,10 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class PermissionSyncDiffTest {
-    private val mapper = ObjectMapper().registerModule(KotlinModule.Builder().build())
+    private val mapper = jacksonObjectMapper()
 
     @Test
     fun fingerprintsEmptyPolicyWithCanonicalSha256() {

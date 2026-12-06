@@ -1,6 +1,5 @@
 package gg.grounds.permissions.identity
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.nats.client.Connection
 import io.nats.client.Options
 import java.time.Duration
@@ -17,6 +16,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class PermissionSnapshotInvalidationPublisherTest {
     private val playerId = UUID.fromString("00000000-0000-0000-0000-000000000501")
@@ -32,7 +32,7 @@ class PermissionSnapshotInvalidationPublisherTest {
         val payload = argumentCaptor<ByteArray>()
         verify(transport).publish(eq("permissions.snapshot.invalidated"), payload.capture())
         val event = objectMapper.readTree(payload.firstValue)
-        assertEquals(setOf("schemaVersion", "playerId"), event.fieldNames().asSequence().toSet())
+        assertEquals(setOf("schemaVersion", "playerId"), event.properties().map { it.key }.toSet())
         assertEquals(1, event["schemaVersion"].intValue())
         assertEquals(playerId.toString(), event["playerId"].textValue())
     }

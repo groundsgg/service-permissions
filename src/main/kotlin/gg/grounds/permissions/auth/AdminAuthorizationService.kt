@@ -1,7 +1,5 @@
 package gg.grounds.permissions.auth
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.quarkus.security.identity.SecurityIdentity
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.json.JsonString
@@ -18,6 +16,8 @@ import java.time.Duration
 import java.util.Optional
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.eclipse.microprofile.jwt.JsonWebToken
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 @ApplicationScoped
 class AdminAuthorizationService(

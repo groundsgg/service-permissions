@@ -1,8 +1,5 @@
 package gg.grounds.permissions.identity
 
-import com.fasterxml.jackson.core.type.TypeReference
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.net.URI
@@ -23,6 +20,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import tools.jackson.core.type.TypeReference
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class KeycloakAccessTokenProviderTest {
     @Test
@@ -170,7 +169,7 @@ class KeycloakAccessTokenProviderTest {
 
 internal class TestHttpKeycloakAdminClient(private val baseUri: URI) : KeycloakAdminClient {
     private val httpClient = HttpClient.newHttpClient()
-    private val objectMapper = ObjectMapper().registerModule(KotlinModule.Builder().build())
+    private val objectMapper = jacksonObjectMapper()
 
     override fun requestToken(
         realm: String,
