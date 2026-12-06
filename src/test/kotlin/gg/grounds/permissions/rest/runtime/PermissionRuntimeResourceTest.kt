@@ -4,8 +4,12 @@ import gg.grounds.permissions.auth.RuntimeAccessAuthorizer
 import gg.grounds.permissions.auth.RuntimeAccessUnavailableException
 import gg.grounds.permissions.auth.RuntimeAuthorizationException
 import gg.grounds.permissions.auth.RuntimeWorkloadIdentity
+import gg.grounds.permissions.domain.PermissionEffect
+import gg.grounds.permissions.domain.PermissionScope
+import gg.grounds.permissions.domain.PermissionScopeKind
 import gg.grounds.permissions.persistence.PermissionRepository
 import gg.grounds.permissions.persistence.PermissionsPostgresTestResource
+import gg.grounds.permissions.persistence.PlayerGrantRecord
 import io.micrometer.core.instrument.MeterRegistry
 import io.quarkus.test.InjectMock
 import io.quarkus.test.common.QuarkusTestResource
@@ -13,7 +17,12 @@ import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.QuarkusTestProfile
 import io.quarkus.test.junit.TestProfile
 import io.restassured.RestAssured.given
+import io.restassured.response.Response
+import jakarta.inject.Inject
 import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import javax.sql.DataSource
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -32,8 +41,77 @@ import org.mockito.kotlin.whenever
 @TestProfile(PermissionRuntimeResourceTestProfile::class)
 class PermissionRuntimeResourceTest {
     @InjectMock lateinit var authorizer: RuntimeAccessAuthorizer
-    @jakarta.inject.Inject lateinit var repository: PermissionRepository
-    @jakarta.inject.Inject lateinit var meterRegistry: MeterRegistry
+    @Inject lateinit var repository: PermissionRepository
+    @Inject lateinit var meterRegistry: MeterRegistry
+
+    @Inject lateinit var dataSource: DataSource
+
+    @Test
+    fun rejectsColdSnapshotWhileAnotherPlayerQueryIsHeld() {
+        val warm = UUID.randomUUID()
+        val active = UUID.randomUUID()
+        val rejected = UUID.randomUUID()
+        fun snapshot(id: UUID, token: String = "runtime-token") =
+            given()
+                .header("Authorization", "Bearer $token")
+                .get("$SNAPSHOT_PATH_TEMPLATE/$id/snapshot")
+
+        repository.createPlayerGrant(
+            PlayerGrantRecord(
+                id = UUID.randomUUID(),
+                playerId = rejected,
+                effect = PermissionEffect.DENY,
+                pattern = "grounds.staff",
+                scope = PermissionScope(PermissionScopeKind.GLOBAL),
+            )
+        )
+        snapshot(warm).then().statusCode(200)
+        Executors.newVirtualThreadPerTaskExecutor().use { requests ->
+            dataSource.connection.use { lock ->
+                lock.autoCommit = false
+                lock.createStatement().use { sql ->
+                    sql.execute("LOCK TABLE permission_player_grants IN ACCESS EXCLUSIVE MODE")
+                    val held = requests.submit<Response> { snapshot(active) }
+                    try {
+                        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+                        while (
+                            !sql.executeQuery(
+                                    "SELECT EXISTS (SELECT FROM pg_locks WHERE relation = 'permission_player_grants'::regclass AND NOT granted)"
+                                )
+                                .use {
+                                    it.next()
+                                    it.getBoolean(1)
+                                }
+                        ) {
+                            check(System.nanoTime() < deadline) {
+                                "Player query did not reach the database lock"
+                            }
+                            Thread.sleep(10)
+                        }
+                        snapshot(warm).then().statusCode(200)
+                        snapshot(rejected, "denied-runtime-token").then().statusCode(403)
+                        requests
+                            .submit<Response> { snapshot(rejected) }
+                            .get(5, TimeUnit.SECONDS)
+                            .then()
+                            .statusCode(503)
+                            .contentType("application/problem+json")
+                            .header("Retry-After", equalTo("1"))
+                            .body("error", equalTo("service_unavailable"))
+                            .body("allowPatterns", org.hamcrest.Matchers.nullValue())
+                    } finally {
+                        lock.rollback()
+                    }
+                    held.get(10, TimeUnit.SECONDS).then().statusCode(200)
+                    snapshot(rejected)
+                        .then()
+                        .statusCode(200)
+                        .body("playerId", equalTo(rejected.toString()))
+                        .body("denyPatterns[0].pattern", equalTo("grounds.staff"))
+                }
+            }
+        }
+    }
 
     @BeforeEach
     fun resetRuntimeState() {
@@ -339,5 +417,6 @@ class PermissionRuntimeResourceTestProfile : QuarkusTestProfile {
             "permissions.identity-sync.enabled" to "false",
             "permissions.identity-events.enabled" to "false",
             "permissions.instance-environment" to "stage",
+            "permissions.snapshot-cache.max-unfinished-player-loads" to "1",
         )
 }

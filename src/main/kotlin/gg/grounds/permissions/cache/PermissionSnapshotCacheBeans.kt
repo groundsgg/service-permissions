@@ -28,11 +28,14 @@ class SnapshotCacheSettingsProducer {
         @ConfigProperty(name = "permissions.snapshot-cache.max-players") maxPlayers: Long,
         @ConfigProperty(name = "permissions.snapshot-cache.max-concurrent-loads")
         maxConcurrentLoads: Int,
+        @ConfigProperty(name = "permissions.snapshot-cache.max-unfinished-player-loads")
+        maxUnfinishedPlayerLoads: Int,
     ): SnapshotCacheSettings =
         SnapshotCacheSettings(
             playerTtl = playerTtl,
             maxPlayers = maxPlayers,
             maxConcurrentLoads = maxConcurrentLoads,
+            maxUnfinishedPlayerLoads = maxUnfinishedPlayerLoads,
         )
 }
 
