@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/groundsgg/service-permissions/compare/v1.5.1...v1.5.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **permissions:** bound unfinished snapshot loads ([dcb60d7](https://github.com/groundsgg/service-permissions/commit/dcb60d71319441c6c6ff84a20c401f3d4afedcb7))
+
 ## [1.5.1](https://github.com/groundsgg/service-permissions/compare/v1.5.0...v1.5.1) (2026-11-02)
 
 
