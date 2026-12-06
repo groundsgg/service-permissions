@@ -1,6 +1,5 @@
 package gg.grounds.permissions.identity
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.nats.client.Connection
 import io.nats.client.JetStreamSubscription
 import io.nats.client.Message
@@ -20,6 +19,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
+import tools.jackson.databind.ObjectMapper
 
 interface IdentityEventDelivery {
     val data: ByteArray

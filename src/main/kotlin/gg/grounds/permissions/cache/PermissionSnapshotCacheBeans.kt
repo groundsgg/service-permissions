@@ -1,6 +1,5 @@
 package gg.grounds.permissions.cache
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import gg.grounds.permissions.identity.PermissionSnapshotInvalidationEvent
 import gg.grounds.permissions.identity.buildNatsConnectionOptions
 import gg.grounds.permissions.persistence.PermissionRepository
@@ -18,6 +17,7 @@ import java.time.Duration
 import java.util.Optional
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
+import tools.jackson.databind.ObjectMapper
 
 @ApplicationScoped
 class SnapshotCacheSettingsProducer {

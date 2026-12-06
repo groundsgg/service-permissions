@@ -1,7 +1,5 @@
 package gg.grounds.permissions.openapi
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
 import gg.grounds.permissions.persistence.PermissionsPostgresTestResource
 import io.quarkus.test.common.QuarkusTestResource
 import io.quarkus.test.junit.QuarkusTest
@@ -11,6 +9,8 @@ import jakarta.inject.Inject
 import java.util.ArrayDeque
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 @QuarkusTest
 @QuarkusTestResource(
@@ -32,14 +32,21 @@ class OpenApiContractTest {
         val document = openApiDocument()
 
         assertThat(document.path("openapi").asText()).startsWith("3.")
-        assertThat(document.path("tags").map { it.path("name").asText() })
+        assertThat(
+                document
+                    .path("tags")
+                    .iterator()
+                    .asSequence()
+                    .map { it.path("name").asText() }
+                    .toList()
+            )
             .containsExactly("Administration", "Runtime", "Environment sync")
         assertThat(
                 document
                     .path("components")
                     .path("securitySchemes")
-                    .fieldNames()
-                    .asSequence()
+                    .properties()
+                    .map { it.key }
                     .toSet()
             )
             .containsExactlyInAnyOrder("portalBearer", "workloadBearer")
@@ -50,7 +57,9 @@ class OpenApiContractTest {
 
         EXPECTED_OPERATIONS.forEach { (key, expected) ->
             val operation = actualOperations.getValue(key)
-            assertThat(operation.path("tags").map(JsonNode::asText))
+            assertThat(
+                    operation.path("tags").iterator().asSequence().map(JsonNode::asText).toList()
+                )
                 .describedAs("tags for %s %s", key.method.uppercase(), key.path)
                 .containsExactly(expected.tag)
             assertThat(operation.path("security").any { it.has(expected.securityScheme) })
@@ -72,7 +81,8 @@ class OpenApiContractTest {
     @Test
     fun `uses RFC 9457 problem details without exposing internal transports or credentials`() {
         val document = openApiDocument()
-        val schemas = document.path("components").path("schemas").fieldNames().asSequence().toSet()
+        val schemas =
+            document.path("components").path("schemas").properties().map { it.key }.toSet()
         assertThat(schemas).contains("ProblemDetails")
         assertThat(schemas).doesNotContainAnyElementsOf(GRPC_DERIVED_SCHEMAS)
 
@@ -282,7 +292,14 @@ class OpenApiContractTest {
                         assertThat(schema.path("maximum").asInt()).isEqualTo(100)
                     }
                     "sortDirection" ->
-                        assertThat(schema.path("enum").map(JsonNode::asText))
+                        assertThat(
+                                schema
+                                    .path("enum")
+                                    .iterator()
+                                    .asSequence()
+                                    .map(JsonNode::asText)
+                                    .toList()
+                            )
                             .containsExactly("asc", "desc")
                 }
             }
@@ -292,7 +309,10 @@ class OpenApiContractTest {
                     parameter(operationById, operationId, "sortBy")
                         .path("schema")
                         .path("enum")
+                        .iterator()
+                        .asSequence()
                         .map(JsonNode::asText)
+                        .toList()
                 )
                 .containsExactlyElementsOf(values)
         }
@@ -300,7 +320,10 @@ class OpenApiContractTest {
                 parameter(operationById, "searchEffectivePlayerPermissions", "effect")
                     .path("schema")
                     .path("enum")
+                    .iterator()
+                    .asSequence()
                     .map(JsonNode::asText)
+                    .toList()
             )
             .containsExactly("ALL", "ALLOW", "DENY")
 
@@ -358,7 +381,8 @@ class OpenApiContractTest {
         ENUM_VALUES.forEach { (schemaName, values) ->
             val schema = schemas.path(schemaName)
             assertThat(schema.path("type").asText()).isEqualTo("string")
-            assertThat(schema.path("enum").map(JsonNode::asText)).containsExactlyElementsOf(values)
+            assertThat(schema.path("enum").iterator().asSequence().map(JsonNode::asText).toList())
+                .containsExactlyElementsOf(values)
             assertThat(allowsNull(schema)).isFalse()
         }
 
@@ -393,7 +417,9 @@ class OpenApiContractTest {
         val schemas = document.path("components").path("schemas")
         REQUIRED_REQUEST_FIELDS.forEach { (schemaName, fields) ->
             val schema = schemas.path(schemaName)
-            assertThat(schema.path("required").map(JsonNode::asText))
+            assertThat(
+                    schema.path("required").iterator().asSequence().map(JsonNode::asText).toList()
+                )
                 .describedAs("required fields for %s", schemaName)
                 .containsExactlyInAnyOrderElementsOf(fields)
             fields.forEach { field ->
@@ -404,7 +430,14 @@ class OpenApiContractTest {
         }
 
         val runtimeManifest = schemas.path("RuntimeManifestRequest")
-        assertThat(runtimeManifest.path("required").map(JsonNode::asText))
+        assertThat(
+                runtimeManifest
+                    .path("required")
+                    .iterator()
+                    .asSequence()
+                    .map(JsonNode::asText)
+                    .toList()
+            )
             .doesNotContain("serverType", "serverId")
 
         val createCatalogSchema =
@@ -416,7 +449,14 @@ class OpenApiContractTest {
                 .path("content")
                 .path("application/json")
                 .path("schema")
-        assertThat(createCatalogSchema.path("required").map(JsonNode::asText))
+        assertThat(
+                createCatalogSchema
+                    .path("required")
+                    .iterator()
+                    .asSequence()
+                    .map(JsonNode::asText)
+                    .toList()
+            )
             .contains("key", "label")
         assertThat(createCatalogSchema.path("properties").has("key")).isTrue()
         assertThat(allowsNull(createCatalogSchema.path("properties").path("key"))).isFalse()
@@ -432,7 +472,14 @@ class OpenApiContractTest {
                 .path("schema")
         assertThat(updateCatalogSchema.path("\$ref").asText()).endsWith("/CatalogEntryRequest")
         val updateCatalogComponent = schemas.path("CatalogEntryRequest")
-        assertThat(updateCatalogComponent.path("required").map(JsonNode::asText))
+        assertThat(
+                updateCatalogComponent
+                    .path("required")
+                    .iterator()
+                    .asSequence()
+                    .map(JsonNode::asText)
+                    .toList()
+            )
             .doesNotContain("key")
         val updateKey = updateCatalogComponent.path("properties").path("key")
         assertThat(allowsNull(updateKey)).isTrue()
@@ -552,7 +599,7 @@ class OpenApiContractTest {
     ) {
         val responses = operation.path("responses")
         val expectedStatuses = COMMON_ERRORS + expected.additionalErrors + expected.successCode
-        assertThat(responses.fieldNames().asSequence().toSet())
+        assertThat(responses.properties().map { it.key }.toSet())
             .describedAs("responses for %s %s", key.method.uppercase(), key.path)
             .containsExactlyInAnyOrderElementsOf(expectedStatuses)
 

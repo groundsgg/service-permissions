@@ -1,6 +1,5 @@
 package gg.grounds.permissions.cache
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import gg.grounds.permissions.api.PermissionPolicyRequest
 import gg.grounds.permissions.domain.PermissionEffect
 import gg.grounds.permissions.domain.PermissionGrantSpec
@@ -31,6 +30,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.testcontainers.containers.GenericContainer
+import tools.jackson.databind.ObjectMapper
 
 @QuarkusTest
 @QuarkusTestResource(

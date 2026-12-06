@@ -1,12 +1,12 @@
 package gg.grounds.permissions.rest
 
-import com.fasterxml.jackson.databind.JsonNode
 import gg.grounds.permissions.domain.PermissionEffect
 import gg.grounds.permissions.domain.PermissionGrantOriginKind
 import gg.grounds.permissions.domain.PermissionScopeKind
 import java.time.Instant
 import java.util.UUID
 import org.eclipse.microprofile.openapi.annotations.media.Schema
+import tools.jackson.databind.JsonNode
 
 @Schema(description = "Paginated result page with total matching records.")
 data class PagedResponse<T>(val items: List<T>, val page: Int, val perPage: Int, val total: Long)

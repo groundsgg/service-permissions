@@ -1,6 +1,5 @@
 package gg.grounds.permissions.identity
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.inject.Inject
 import java.net.URI
@@ -16,6 +15,7 @@ import java.util.LinkedHashMap
 import java.util.Locale
 import java.util.UUID
 import org.eclipse.microprofile.config.inject.ConfigProperty
+import tools.jackson.databind.ObjectMapper
 
 data class MojangProfile(val playerId: UUID, val name: String)
 

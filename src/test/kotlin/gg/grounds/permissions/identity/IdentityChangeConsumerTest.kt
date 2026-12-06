@@ -1,6 +1,5 @@
 package gg.grounds.permissions.identity
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.nats.client.api.AckPolicy
 import java.nio.file.Files
 import java.nio.file.Path
@@ -15,6 +14,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class IdentityChangeConsumerTest {
     @TempDir lateinit var tempDir: Path

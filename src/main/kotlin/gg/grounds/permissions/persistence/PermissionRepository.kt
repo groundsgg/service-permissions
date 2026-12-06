@@ -1,9 +1,5 @@
 package gg.grounds.permissions.persistence
 
-import com.fasterxml.jackson.core.type.TypeReference
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ObjectNode
 import gg.grounds.permissions.api.PermissionPolicyRequest
 import gg.grounds.permissions.cache.DisabledPlayerPolicyL2
 import gg.grounds.permissions.cache.GlobalPolicyDefinitions
@@ -56,6 +52,10 @@ import org.eclipse.microprofile.health.Readiness
 import org.eclipse.microprofile.openapi.annotations.media.Schema
 import org.postgresql.util.PGobject
 import org.postgresql.util.PSQLException
+import tools.jackson.core.type.TypeReference
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 
 data class RoleRecord(
     val key: String,
@@ -1576,7 +1576,7 @@ constructor(
                             put("sourceEnvironment", snapshot.sourceEnvironment)
                             put("sourceServiceVersion", snapshot.sourceServiceVersion)
                             put("targetFingerprint", expectedTargetFingerprint)
-                            set<JsonNode>(
+                            set(
                                 "selectedActions",
                                 objectMapper.valueToTree(request.actions),
                             )
@@ -1888,30 +1888,40 @@ constructor(
                     GlobalPolicyDefinitions(
                         policyVersion = rows.getLong("policy_version"),
                         roles =
-                            objectMapper.readTree(rows.getString("roles")).map { role ->
-                                val key = role.text("key")!!
-                                RoleDefinition(
-                                    key = key,
-                                    name = role.text("name")!!,
-                                    description = role.text("description")!!,
-                                    prefix = role.text("prefix"),
-                                    color = role.text("color"),
-                                    sortOrder = role.get("sortOrder").asInt(),
-                                    isDefault = role.get("isDefault").asBoolean(),
-                                    inheritedRoleKeys = inheritedRoles[key].orEmpty().toSet(),
-                                    grants = grants[key].orEmpty(),
-                                )
-                            },
+                            objectMapper
+                                .readTree(rows.getString("roles"))
+                                .iterator()
+                                .asSequence()
+                                .map { role ->
+                                    val key = role.text("key")!!
+                                    RoleDefinition(
+                                        key = key,
+                                        name = role.text("name")!!,
+                                        description = role.text("description")!!,
+                                        prefix = role.text("prefix"),
+                                        color = role.text("color"),
+                                        sortOrder = role.get("sortOrder").intValue(),
+                                        isDefault = role.get("isDefault").booleanValue(),
+                                        inheritedRoleKeys = inheritedRoles[key].orEmpty().toSet(),
+                                        grants = grants[key].orEmpty(),
+                                    )
+                                }
+                                .toList(),
                         groupMappings =
-                            objectMapper.readTree(rows.getString("group_mappings")).map { mapping ->
-                                GroupRoleMapping(
-                                    mappingId = mapping.uuid("id"),
-                                    keycloakGroup = mapping.text("group")!!,
-                                    roleKey = mapping.text("roleKey")!!,
-                                    startsAt = mapping.instant("startsAt"),
-                                    expiresAt = mapping.instant("expiresAt"),
-                                )
-                            },
+                            objectMapper
+                                .readTree(rows.getString("group_mappings"))
+                                .iterator()
+                                .asSequence()
+                                .map { mapping ->
+                                    GroupRoleMapping(
+                                        mappingId = mapping.uuid("id"),
+                                        keycloakGroup = mapping.text("group")!!,
+                                        roleKey = mapping.text("roleKey")!!,
+                                        startsAt = mapping.instant("startsAt"),
+                                        expiresAt = mapping.instant("expiresAt"),
+                                    )
+                                }
+                                .toList(),
                         identityLastSuccessAt = rows.instantOrNull("identity_last_success_at"),
                     )
                 }
@@ -1967,27 +1977,36 @@ constructor(
                                     playerId = playerId,
                                     policyVersion = rows.getLong("policy_version"),
                                     roleGrants =
-                                        objectMapper.readTree(rows.getString("role_grants")).map {
-                                            grant ->
-                                            PlayerRoleGrant(
-                                                grantId = grant.uuid("id"),
-                                                playerId = playerId,
-                                                roleKey = grant.text("roleKey")!!,
-                                                startsAt = grant.instant("startsAt"),
-                                                expiresAt = grant.instant("expiresAt"),
-                                            )
-                                        },
+                                        objectMapper
+                                            .readTree(rows.getString("role_grants"))
+                                            .iterator()
+                                            .asSequence()
+                                            .map { grant ->
+                                                PlayerRoleGrant(
+                                                    grantId = grant.uuid("id"),
+                                                    playerId = playerId,
+                                                    roleKey = grant.text("roleKey")!!,
+                                                    startsAt = grant.instant("startsAt"),
+                                                    expiresAt = grant.instant("expiresAt"),
+                                                )
+                                            }
+                                            .toList(),
                                     grants =
-                                        objectMapper.readTree(rows.getString("grants")).map { grant
-                                            ->
-                                            PlayerPermissionGrant(
-                                                grantId = grant.uuid("id"),
-                                                playerId = playerId,
-                                                grant = grant.toGrantSpec(),
-                                                assignmentStartsAt = grant.instant("startsAt"),
-                                                assignmentExpiresAt = grant.instant("expiresAt"),
-                                            )
-                                        },
+                                        objectMapper
+                                            .readTree(rows.getString("grants"))
+                                            .iterator()
+                                            .asSequence()
+                                            .map { grant ->
+                                                PlayerPermissionGrant(
+                                                    grantId = grant.uuid("id"),
+                                                    playerId = playerId,
+                                                    grant = grant.toGrantSpec(),
+                                                    assignmentStartsAt = grant.instant("startsAt"),
+                                                    assignmentExpiresAt =
+                                                        grant.instant("expiresAt"),
+                                                )
+                                            }
+                                            .toList(),
                                     groupPaths =
                                         (rows.getArray("group_paths").array as Array<*>)
                                             .filterIsInstance<String>()

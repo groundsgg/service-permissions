@@ -1,6 +1,5 @@
 package gg.grounds.permissions.identity
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.net.http.HttpClient
@@ -13,6 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.ObjectMapper
 
 class MojangProfileClientTest {
 
