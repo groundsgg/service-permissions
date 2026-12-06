@@ -47,7 +47,14 @@ data class SnapshotCacheSettings(
     val maxPlayers: Long = 10_000,
     val maxConcurrentLoads: Int = 2,
     val maxBatchSize: Int = 500,
-)
+    val maxUnfinishedPlayerLoads: Int = 4096,
+) {
+    init {
+        require(maxUnfinishedPlayerLoads > 0) { "maxUnfinishedPlayerLoads must be positive" }
+    }
+}
+
+internal class PlayerLoadUnavailableException : RuntimeException("Player snapshot load unavailable")
 
 interface PolicyDataSource {
     fun loadGlobalDefinitions(): GlobalPolicyDefinitions
@@ -83,6 +90,7 @@ class PermissionSnapshotCache(
         CoalescingPlayerLoader(
             settings.maxConcurrentLoads,
             settings.maxBatchSize,
+            settings.maxUnfinishedPlayerLoads,
             loaderThreads,
             ::loadBatch,
         )
@@ -117,12 +125,16 @@ class PermissionSnapshotCache(
         }
     }
 
-    fun player(playerId: UUID): PlayerPolicyData =
-        try {
-            players.get(playerId) { id, _ -> loader.load(id) }.join()
+    fun player(playerId: UUID): PlayerPolicyData {
+        val future = players.get(playerId) { id, _ -> loader.load(id) }
+        return try {
+            future.join()
         } catch (error: CompletionException) {
+            // A waiter may resume before Caffeine's completion listener removes this failure.
+            players.asMap().remove(playerId, future)
             throw error.cause ?: error
         }
+    }
 
     fun evictPlayer(playerId: UUID) {
         players.synchronous().invalidate(playerId)
@@ -153,6 +165,7 @@ class PermissionSnapshotCache(
     }
 
     override fun close() {
+        loader.close()
         loaderThreads.shutdownNow()
     }
 
@@ -160,43 +173,69 @@ class PermissionSnapshotCache(
         !globalsStale && it.policyVersion >= minimumVersion
     }
 
-    private fun loadBatch(playerIds: Set<UUID>): Map<UUID, PlayerPolicyData> {
+    private fun loadBatch(
+        playerIds: Set<UUID>,
+        trackCommand: (CompletableFuture<*>) -> Unit,
+    ): Map<UUID, PlayerPolicyData> {
         val version = globals?.policyVersion
-        val fromL2 = if (version == null) emptyMap() else l2.getAll(playerIds, version)
+        val fromL2 =
+            if (version == null) emptyMap() else l2.getAll(playerIds, version, trackCommand)
         val missing = playerIds - fromL2.keys
         if (missing.isEmpty()) {
             return fromL2
         }
         val fromDatabase = source.loadPlayerPolicyData(missing)
         fromDatabase.values.firstOrNull()?.let { identityLastSuccessAt = it.identityLastSuccessAt }
-        l2.putAll(fromDatabase.values)
+        l2.putAll(fromDatabase.values, trackCommand)
         return fromL2 + fromDatabase
     }
 }
 
 /**
  * Collects concurrent player misses into batches. At most [maxConcurrentLoads] batches run at once,
- * so a burst of misses holds at most that many pooled connections and every player is loaded once.
+ * bounding the concurrent database reads. Each admitted attempt occupies a position through the
+ * completion of its database read and any outstanding L2 commands.
  */
 private class CoalescingPlayerLoader(
     private val maxConcurrentLoads: Int,
     private val maxBatchSize: Int,
+    private val maxUnfinishedPlayerLoads: Int,
     private val executor: ExecutorService,
-    private val loadBatch: (Set<UUID>) -> Map<UUID, PlayerPolicyData>,
+    private val loadBatch:
+        (Set<UUID>, (CompletableFuture<*>) -> Unit) -> Map<UUID, PlayerPolicyData>,
 ) {
     private val lock = Any()
     private val pending = LinkedHashMap<UUID, CompletableFuture<PlayerPolicyData>>()
+    // Futures identify admitted attempts, including distinct generations of the same player.
+    private val active = mutableSetOf<CompletableFuture<PlayerPolicyData>>()
     private var running = 0
+    private var closed = false
 
     fun load(playerId: UUID): CompletableFuture<PlayerPolicyData> =
         synchronized(lock) {
-            val future = pending.getOrPut(playerId) { CompletableFuture() }
+            if (closed) throw PlayerLoadUnavailableException()
+            pending[playerId]?.let {
+                return it
+            }
+            if (pending.size + active.size >= maxUnfinishedPlayerLoads)
+                throw PlayerLoadUnavailableException()
+            val future = CompletableFuture<PlayerPolicyData>()
+            pending[playerId] = future
             if (running < maxConcurrentLoads) {
                 running++
                 executor.execute(::drain)
             }
             future
         }
+
+    fun close() {
+        val waiters =
+            synchronized(lock) {
+                closed = true
+                (pending.values + active).also { pending.clear() }
+            }
+        waiters.forEach { it.completeExceptionally(PlayerLoadUnavailableException()) }
+    }
 
     private fun drain() {
         while (true) {
@@ -208,23 +247,29 @@ private class CoalescingPlayerLoader(
                     }
                     val taken = pending.entries.take(maxBatchSize).associate { it.toPair() }
                     taken.keys.forEach(pending::remove)
+                    active.addAll(taken.values)
                     taken
                 }
-            try {
-                val loaded = loadBatch(batch.keys)
-                batch.forEach { (playerId, future) ->
-                    val data = loaded[playerId]
-                    if (data == null) {
-                        future.completeExceptionally(
-                            IllegalStateException("Player policy data was not loaded")
-                        )
-                    } else {
-                        future.complete(data)
-                    }
-                }
-            } catch (error: Throwable) {
-                batch.values.forEach { it.completeExceptionally(error) }
+            val commands = mutableListOf<CompletableFuture<*>>()
+            val result = runCatching { loadBatch(batch.keys, commands::add) }
+            // JDBC has returned. A timed-out Valkey read or asynchronous write can still be in
+            // flight.
+            CompletableFuture.allOf(*commands.toTypedArray()).whenComplete { _, _ ->
+                synchronized(lock) { batch.values.forEach(active::remove) }
             }
+            result.fold(
+                onSuccess = { loaded ->
+                    batch.forEach { (id, future) ->
+                        val data = loaded[id]
+                        if (data == null)
+                            future.completeExceptionally(
+                                IllegalStateException("Player policy data was not loaded")
+                            )
+                        else future.complete(data)
+                    }
+                },
+                onFailure = { error -> batch.values.forEach { it.completeExceptionally(error) } },
+            )
         }
     }
 }

@@ -1,5 +1,6 @@
 package gg.grounds.permissions.rest
 
+import gg.grounds.permissions.cache.PlayerLoadUnavailableException
 import gg.grounds.permissions.identity.IdentityProjectionUnavailableException
 import gg.grounds.permissions.persistence.CatalogSourceConflictException
 import gg.grounds.permissions.persistence.DuplicateRoleKeyException
@@ -176,6 +177,21 @@ class PermissionNotFoundExceptionMapper :
         val safeProblem = notFoundProblem(exception)
         return problem(Response.Status.NOT_FOUND, safeProblem.detail, safeProblem.error)
     }
+}
+
+@Provider
+internal class PlayerLoadUnavailableExceptionMapper :
+    PermissionExceptionMapperSupport(), ExceptionMapper<PlayerLoadUnavailableException> {
+    override fun toResponse(exception: PlayerLoadUnavailableException): Response =
+        Response.fromResponse(
+                problem(
+                    Response.Status.SERVICE_UNAVAILABLE,
+                    "The service is unavailable.",
+                    "service_unavailable",
+                )
+            )
+            .header(HttpHeaders.RETRY_AFTER, 1)
+            .build()
 }
 
 @Provider

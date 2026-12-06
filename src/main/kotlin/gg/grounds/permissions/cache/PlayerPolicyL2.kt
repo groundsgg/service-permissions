@@ -14,26 +14,42 @@ import jakarta.enterprise.inject.Produces
 import jakarta.inject.Inject
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import org.eclipse.microprofile.config.inject.ConfigProperty
 import org.jboss.logging.Logger
 
 /**
  * Regional second-level cache for player policy rows, shared by the service instances of one
- * region. It is best effort: every failure reads as a miss and never fails the request.
+ * region. Reads fall back to the database on failure. Batch operations report the original driver
+ * futures to [getAll] and [putAll] callers that track physical load completion.
  */
 interface PlayerPolicyL2 {
-    fun getAll(playerIds: Set<UUID>, policyVersion: Long): Map<UUID, PlayerPolicyData>
+    fun getAll(
+        playerIds: Set<UUID>,
+        policyVersion: Long,
+        trackCommand: (CompletableFuture<*>) -> Unit = {},
+    ): Map<UUID, PlayerPolicyData>
 
-    fun putAll(data: Collection<PlayerPolicyData>)
+    fun putAll(
+        data: Collection<PlayerPolicyData>,
+        trackCommand: (CompletableFuture<*>) -> Unit = {},
+    )
 
     fun delete(playerId: UUID, policyVersion: Long)
 }
 
 object DisabledPlayerPolicyL2 : PlayerPolicyL2 {
-    override fun getAll(playerIds: Set<UUID>, policyVersion: Long): Map<UUID, PlayerPolicyData> =
-        emptyMap()
+    override fun getAll(
+        playerIds: Set<UUID>,
+        policyVersion: Long,
+        trackCommand: (CompletableFuture<*>) -> Unit,
+    ): Map<UUID, PlayerPolicyData> = emptyMap()
 
-    override fun putAll(data: Collection<PlayerPolicyData>) = Unit
+    override fun putAll(
+        data: Collection<PlayerPolicyData>,
+        trackCommand: (CompletableFuture<*>) -> Unit,
+    ) = Unit
 
     override fun delete(playerId: UUID, policyVersion: Long) = Unit
 }
@@ -55,14 +71,21 @@ class ValkeyPlayerPolicyL2(
 ) : PlayerPolicyL2 {
     @Volatile private var openUntilNanos: Long? = null
 
-    override fun getAll(playerIds: Set<UUID>, policyVersion: Long): Map<UUID, PlayerPolicyData> {
+    override fun getAll(
+        playerIds: Set<UUID>,
+        policyVersion: Long,
+        trackCommand: (CompletableFuture<*>) -> Unit,
+    ): Map<UUID, PlayerPolicyData> {
         if (playerIds.isEmpty() || isOpen()) {
             return emptyMap()
         }
         val keysByPlayer = playerIds.associateWith { key(it, policyVersion) }
         val cached =
             try {
-                values.mget(*keysByPlayer.values.toTypedArray()).await().atMost(timeout)
+                val command =
+                    values.mget(*keysByPlayer.values.toTypedArray()).subscribeAsCompletionStage()
+                trackCommand(command)
+                command.get(timeout.toNanos(), TimeUnit.NANOSECONDS)
             } catch (error: Exception) {
                 trip(GET_OPERATION)
                 return emptyMap()
@@ -83,7 +106,10 @@ class ValkeyPlayerPolicyL2(
         }
     }
 
-    override fun putAll(data: Collection<PlayerPolicyData>) {
+    override fun putAll(
+        data: Collection<PlayerPolicyData>,
+        trackCommand: (CompletableFuture<*>) -> Unit,
+    ) {
         val requests = data.mapNotNull { entry ->
             val json =
                 try {
@@ -101,12 +127,13 @@ class ValkeyPlayerPolicyL2(
             return
         }
         // One pipelined round trip on one connection for the whole batch.
-        pipeline(requests)
-            .ifNoItem()
-            .after(timeout)
-            .fail()
-            .subscribe()
-            .with({}, { trip(PUT_OPERATION) })
+        val command = pipeline(requests).subscribeAsCompletionStage()
+        trackCommand(command)
+        // Apply the best-effort deadline to a copy. The driver still owns the original command.
+        command.copy().orTimeout(timeout.toNanos(), TimeUnit.NANOSECONDS).whenComplete { _, failure
+            ->
+            if (failure != null) trip(PUT_OPERATION)
+        }
     }
 
     override fun delete(playerId: UUID, policyVersion: Long) {
